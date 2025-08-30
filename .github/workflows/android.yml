@@ -1,0 +1,46 @@
+name: Build APK (phone-friendly)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      # Если ты загрузишь ZIP в корень репозитория (рекомендуется),
+      # эти шаги распакуют проект и перенесут файлы в корень билда.
+      - name: Unzip project
+        run: |
+          if [ -f "TarotTracker_v0_1.zip" ]; then
+            unzip -q TarotTracker_v0_1.zip
+            # Внутри ZIP есть папка TarotTracker — перенесём содержимое в корень
+            shopt -s dotglob
+            mv TarotTracker/* .
+          fi
+
+      - name: Build Debug APK with Gradle 8.7 (no wrapper needed)
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: 8.7
+          arguments: assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
